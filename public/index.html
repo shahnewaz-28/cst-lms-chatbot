@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Care Skills Training — Support Chat</title>
+  <style>
+    :root { --blue:#3F4D97; --navy:#2E4450; --teal:#45CEDD; --grey:#F6F6FA; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Lato, Arial, sans-serif; background:var(--grey); color:var(--navy); }
+    .wrap { max-width:640px; margin:0 auto; height:100vh; display:flex; flex-direction:column; }
+    header { background:var(--blue); color:#fff; padding:16px 20px; display:flex; align-items:center; justify-content:space-between; }
+    header h1 { margin:0; font-size:18px; }
+    header p { margin:4px 0 0; font-size:12px; color:rgba(255,255,255,.75); }
+    .ticket-btn { padding:8px 14px; border:0; border-radius:8px; background:var(--teal); color:#083; color:#0a3d46; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap; }
+    #log { flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:12px; }
+    .msg { max-width:80%; padding:10px 14px; border-radius:12px; font-size:14px; line-height:1.5; white-space:pre-wrap; }
+    .me { align-self:flex-end; background:var(--blue); color:#fff; border-bottom-right-radius:2px; }
+    .bot { align-self:flex-start; background:#fff; border:1px solid #E8E9F0; border-bottom-left-radius:2px; }
+    .src { font-size:10px; text-transform:uppercase; letter-spacing:.5px; color:#8A96A3; margin-top:4px; }
+    .inline-ticket { align-self:flex-start; margin-top:-4px; padding:8px 14px; border:1px solid var(--blue); border-radius:8px; background:#fff; color:var(--blue); font-weight:700; font-size:13px; cursor:pointer; }
+    form.chat { display:flex; gap:8px; padding:12px; border-top:1px solid #E8E9F0; background:#fff; }
+    input, textarea { width:100%; padding:10px 12px; border:1px solid #D8DBE6; border-radius:8px; font-size:14px; font-family:inherit; }
+    form.chat input { flex:1; }
+    button.send { padding:10px 18px; border:0; border-radius:8px; background:var(--blue); color:#fff; font-weight:700; cursor:pointer; }
+    button:disabled { opacity:.5; cursor:default; }
+    /* modal */
+    .overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; padding:16px; }
+    .overlay.open { display:flex; }
+    .modal { background:#fff; border-radius:12px; width:100%; max-width:460px; padding:24px; box-shadow:0 8px 30px rgba(0,0,0,.2); }
+    .modal h2 { margin:0 0 4px; font-size:18px; color:var(--navy); }
+    .modal p.sub { margin:0 0 16px; font-size:13px; color:#73828A; }
+    .field { margin-bottom:12px; }
+    .field label { display:block; font-size:12px; font-weight:700; color:var(--navy); margin-bottom:4px; }
+    .modal-actions { display:flex; gap:8px; margin-top:8px; }
+    .modal-actions button { flex:1; padding:11px; border-radius:8px; font-weight:700; font-size:14px; cursor:pointer; border:0; }
+    .cancel { background:#EEF0F5; color:var(--navy); }
+    .submit { background:var(--blue); color:#fff; }
+    .notice { font-size:13px; padding:10px 12px; border-radius:8px; margin-bottom:12px; display:none; }
+    .notice.err { display:block; background:#FDECEC; color:#B23; }
+    .notice.ok { display:block; background:#E8F9EF; color:#1a7a45; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Care Skills Training — Support</h1>
+        <p>Ask about certificates, courses, billing, dashboard…</p>
+      </div>
+      <button class="ticket-btn" id="openTicket">Raise a Ticket</button>
+    </header>
+    <div id="log">
+      <div class="msg bot">Hi! How can I help you today?</div>
+    </div>
+    <form class="chat" id="f">
+      <input id="m" autocomplete="off" placeholder="Type your message…" />
+      <button class="send" id="send" type="submit">Send</button>
+    </form>
+  </div>
+
+  <!-- Ticket modal: collects details from the USER and POSTs to /api/create-ticket -->
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h2>Raise a Support Ticket</h2>
+      <p class="sub">Fill in the details and our team will email you back.</p>
+      <div class="notice" id="notice"></div>
+      <form id="ticketForm">
+        <div class="field"><label>Your name</label><input id="t_name" required placeholder="Jane Smith" /></div>
+        <div class="field"><label>Your email</label><input id="t_email" type="email" required placeholder="jane@example.com" /></div>
+        <div class="field"><label>Subject</label><input id="t_subject" required placeholder="Certificate not downloading" /></div>
+        <div class="field"><label>Describe the issue</label><textarea id="t_desc" rows="4" required placeholder="Tell us what's happening, include order number if relevant…"></textarea></div>
+        <div class="modal-actions">
+          <button type="button" class="cancel" id="cancelTicket">Cancel</button>
+          <button type="submit" class="submit" id="submitTicket">Submit ticket</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    var log = document.getElementById('log');
+    var form = document.getElementById('f');
+    var input = document.getElementById('m');
+    var btn = document.getElementById('send');
+    // In a real app this comes from the logged-in session. Demo default:
+    var user = { name: 'Guest', email: '' };
+
+    function add(text, cls, src) {
+      var d = document.createElement('div');
+      d.className = 'msg ' + cls;
+      d.textContent = text;
+      if (src) { var s = document.createElement('div'); s.className = 'src'; s.textContent = src; d.appendChild(s); }
+      log.appendChild(d);
+      log.scrollTop = log.scrollHeight;
+      return d;
+    }
+
+    function addTicketButton() {
+      var b = document.createElement('button');
+      b.className = 'inline-ticket';
+      b.textContent = 'Raise a Ticket';
+      b.addEventListener('click', openModal);
+      log.appendChild(b);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var text = input.value.trim();
+      if (!text) return;
+      add(text, 'me');
+      input.value = '';
+      btn.disabled = true;
+      var thinking = add('…', 'bot');
+
+      fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, user: user })
+      })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        log.removeChild(thinking);
+        add(data.reply || data.error || 'No reply', 'bot', data.source === 'langchain' ? 'AI (RAG)' : 'rule-based');
+        if (data.suggestTicket) addTicketButton();
+      })
+      .catch(function () {
+        log.removeChild(thinking);
+        add('Connection error. Please try again.', 'bot');
+      })
+      .finally(function () { btn.disabled = false; input.focus(); });
+    });
+
+    // ── Ticket modal ──────────────────────────────────────────────
+    var overlay = document.getElementById('overlay');
+    var notice = document.getElementById('notice');
+    function openModal() {
+      notice.className = 'notice';
+      if (user.name && user.name !== 'Guest') document.getElementById('t_name').value = user.name;
+      if (user.email) document.getElementById('t_email').value = user.email;
+      overlay.classList.add('open');
+    }
+    function closeModal() { overlay.classList.remove('open'); }
+    document.getElementById('openTicket').addEventListener('click', openModal);
+    document.getElementById('cancelTicket').addEventListener('click', closeModal);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeModal(); });
+
+    document.getElementById('ticketForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var sub = document.getElementById('submitTicket');
+      var payload = {
+        subject: document.getElementById('t_subject').value.trim(),
+        description: document.getElementById('t_desc').value.trim(),
+        user: {
+          name: document.getElementById('t_name').value.trim(),
+          email: document.getElementById('t_email').value.trim()
+        }
+      };
+      sub.disabled = true; sub.textContent = 'Submitting…';
+      notice.className = 'notice';
+      fetch('/api/create-ticket', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.success) {
+          user.name = payload.user.name; user.email = payload.user.email;
+          closeModal();
+          add('Your ticket has been created. Reference: ' + data.ticketId + '. We\'ve emailed you a confirmation.', 'bot', 'ticket');
+          document.getElementById('ticketForm').reset();
+        } else {
+          notice.className = 'notice err';
+          notice.textContent = data.error || 'Could not create the ticket. Please try again.';
+        }
+      })
+      .catch(function () {
+        notice.className = 'notice err';
+        notice.textContent = 'Network error. Please try again.';
+      })
+      .finally(function () { sub.disabled = false; sub.textContent = 'Submit ticket'; });
+    });
+  </script>
+</body>
+</html>

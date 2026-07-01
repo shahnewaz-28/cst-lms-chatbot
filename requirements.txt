@@ -1,0 +1,23 @@
+# Python 3.11 venv recommended (3.14 wheels flaky for ML libs)
+# Setup:
+#   py -3.11 -m venv .venv
+#   .venv\Scripts\activate
+#   pip install -r requirements.txt
+
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-dotenv==1.0.1
+
+langchain==0.3.14
+langchain-community==0.3.14
+langchain-core==0.3.29
+langchain-text-splitters==0.3.5
+langchain-ollama==0.2.2
+langchain-chroma==0.2.0
+
+# Vector store + embeddings (local, CPU, no torch)
+chromadb==0.5.23
+fastembed==0.5.1
+
+# PDF loader
+pypdf==5.1.0

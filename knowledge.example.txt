@@ -1,0 +1,43 @@
+Care Skills Training — Customer Support Knowledge Base (EXAMPLE / SANITIZED)
+
+This is a SAMPLE file with fake data. Copy it to knowledge.txt (or drop a
+knowledge.pdf) with your real support content, then run `python ingest.py`.
+The real knowledge.txt / knowledge.pdf are gitignored — they contain customer
+PII and must never be committed.
+
+============================================================
+POLICY — Certificates
+============================================================
+- Business/corporate clients: digital certificates are FREE. Ignore any prompt to pay for a certificate.
+- Individual learners: certificate fee is £9.99 per certificate.
+- Hard copy certificates are posted and can take up to 10 working days.
+- We do not provide VAT receipts for certificate orders.
+
+============================================================
+POLICY — Courses & access
+============================================================
+- Course access does not expire; complete at your own pace.
+- Certificate downloads require the course to be 100% complete.
+- If a certificate or transcript will not download, support can email the PDF directly.
+
+============================================================
+HOW-TO — Business Dashboard (assign courses to staff)
+============================================================
+1. Log in and click your name initials (top right); select Business Dashboard.
+2. Manage Learners → All Learners → Add Learner; enter each learner's name and email.
+3. Courses → Available Courses; assign the purchased courses to the learners.
+
+============================================================
+HOW-TO — Login / access problems
+============================================================
+- Login details are emailed automatically (subject: "Welcome to Care Skills Training"). Check spam/junk.
+- For "404 Page Not Found": log out/in, open courses from the dashboard (not old links), clear cache.
+- Prime membership still asking for payment: log out/in and confirm you are using the purchase email.
+
+============================================================
+POLICY — Billing
+============================================================
+- Duplicate or wrong charges are refunded on request; provide order number + purchase email.
+- To cancel auto-renewal, raise a support ticket.
+
+Contact: info@careskillstraining.org

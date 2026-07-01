@@ -14,6 +14,31 @@ const transporter = nodemailer.createTransport({
 
 const HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
 
+// ─── LANGCHAIN RAG BRIDGE ─────────────────────────────────────────────────────
+// Calls the Python FastAPI server (langchain_server.py). Falls back to the
+// rule-based getBotReply() if it errors, times out, or returns nothing.
+const LANGCHAIN_URL = process.env.LANGCHAIN_URL || 'http://127.0.0.1:8000/api/langchain';
+const LANGCHAIN_TIMEOUT_MS = parseInt(process.env.LANGCHAIN_TIMEOUT_MS || '30000', 10);
+
+async function getLangChainReply(message, user) {
+  const controller = new AbortController();
+  const timer = setTimeout(function() { controller.abort(); }, LANGCHAIN_TIMEOUT_MS);
+  try {
+    const r = await fetch(LANGCHAIN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: message, user: user }),
+      signal: controller.signal
+    });
+    if (!r.ok) throw new Error('LangChain HTTP ' + r.status);
+    const data = await r.json();
+    if (!data || !data.reply) throw new Error('LangChain empty reply');
+    return { reply: data.reply, suggestTicket: !!data.suggestTicket, source: 'langchain' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function getBotReply(message, user) {
   const msg = message.toLowerCase();
   const name = (user && user.name ? user.name : 'there').split(' ')[0];
@@ -107,7 +132,7 @@ function getBotReply(message, user) {
 
   // ── RAISE A TICKET (EXPLICIT) ──────────────────────────────────────────────
   } else if (/raise.*(ticket|issue)|support ticket|create.*ticket|report.*issue|contact.*support|speak.*someone|talk.*agent|human.*support|need.*help|get.*help|help.*please/.test(msg)) {
-    reply = 'No problem! I\'ll guide you through raising a support ticket. Type "raise a ticket" to get started and I\'ll ask you for the details.';
+    reply = 'No problem! Click the "Raise a Ticket" button (top right) and enter your name, email, subject, and a short description of the issue. Our team will email you back with a reference number.';
 
   // ── FALLBACK ───────────────────────────────────────────────────────────────
   } else {
@@ -297,7 +322,21 @@ const server = http.createServer(function(req, res) {
 
         if (req.url === '/api/chat') {
           if (!data.message) return res.end(JSON.stringify({ error: 'Message required' }));
-          return res.end(JSON.stringify(getBotReply(data.message, data.user)));
+          // Ticket creation is an ACTION, not Q&A. Never let the LLM fabricate a ticket
+          // (it hallucinates order numbers / claims emails were sent). Route ticket intent
+          // straight to the rule-based guidance, which points the user at the ticket form.
+          if (/\b(raise|create|open|submit|log|start)\b[\s\S]*\bticket\b|support ticket|new ticket|report.*(issue|problem)|contact.*support|speak.*(someone|agent|human)|talk.*(to.*)?(agent|human)|human.*support/i.test(data.message)) {
+            return res.end(JSON.stringify(getBotReply(data.message, data.user)));
+          }
+          getLangChainReply(data.message, data.user)
+            .then(function(result) {
+              res.end(JSON.stringify(result));
+            })
+            .catch(function(err) {
+              console.log('[LANGCHAIN fallback] ' + err.message + ' — using rule-based reply');
+              res.end(JSON.stringify(getBotReply(data.message, data.user)));
+            });
+          return;
         }
 
         if (req.url === '/api/create-ticket') {

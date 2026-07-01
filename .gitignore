@@ -1,3 +1,14 @@
 node_modules/
 .env
 *.log
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# RAG artifacts — NEVER commit (contain real customer PII)
+knowledge.pdf
+knowledge.txt
+chroma_db/
+fastembed_cache/
